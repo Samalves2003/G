@@ -1,0 +1,56 @@
+================================================================================
+          DOCUMENTAÇÃO TÉCNICA - SISTEMA DE EMISSÃO AUTOMÁTICA DAS-PGMEI
+================================================================================
+
+1. ARQUITETURA GERAL DO PROCESSO
+--------------------------------------------------------------------------------
+A automação foi desenvolvida utilizando Python 3, combinando uma interface gráfica 
+moderna (CustomTkinter) com o motor de automação de alta performance Playwright.
+O robô opera através do protocolo CDP (Chrome DevTools Protocol), o que significa 
+ que ele não abre uma instância limpa/isolada do navegador (como o Selenium comum 
+fazia), mas sim se acopla a um navegador Google Chrome real que já está aberto 
+na porta de depuração remota 9222. Isso permite reaproveitar sessões, cookies, 
+histórico e diminui drasticamente as chances de bloqueios por firewalls (como hCaptcha).
+
+2. PILARES CHAVES DA AUTOMAÇÃO
+
+A) INTERFACE GRÁFICA (CustomTkinter)
+   - Fornece ao usuário controle absoluto sobre o início do processo.
+   - Gerencia dinamicamente a carga do arquivo de dados (.xlsx) através de um 
+     seletor de arquivos do sistema operacional.
+   - Integra um console em tempo real (CTkTextbox) que captura os logs internos 
+     do script, eliminando a necessidade de o usuário monitorar o terminal do VS Code.
+
+B) PROCESSAMENTO E BLINDAGEM DE DADOS (Pandas & Formatação)
+   - O arquivo carregado deve obrigatoriamente possuir uma coluna batizada 
+     exatamente como "CNPJ".
+   - O motor de dados (Pandas) isola essa coluna e aplica uma limpeza matemática: 
+     remove pontos, barras, traços e trata anomalias comuns do Excel (como números 
+     convertidos para float .0 ou notação científica). 
+   - A função garante que o CNPJ final enviado ao site possua exatamente 14 dígitos, 
+     preenchendo com zeros à esquerda se necessário.
+
+C) MOTOR DE NAVEGAÇÃO E INTERAÇÃO (Playwright)
+   - O Playwright atua simulando eventos nativos do sistema operacional (cliques e 
+     preenchimentos). Diferente de injeções de JavaScript secas, o Playwright gera 
+     foco, cliques mecânicos e movimentos que simulam uma pessoa real.
+   - Para selecionar o ano (2026), que utiliza um dropdown customizado com Bootstrap, 
+     o robô usa o seletor ":has-text()". Ele ignora sub-tags HTML ocultas ou poluídas 
+     e clica cirurgicamente no elemento que exibe visualmente o ano selecionado.
+
+D) O SISTEMA DE DOWNLOAD SEGURO (Playwright Engine)
+   - Um dos maiores problemas em automações web é lidar com as janelas nativas "Salvar Como" 
+     do Windows, que travam o código. O Playwright resolve isso através do gerenciamento 
+     assíncrono de eventos de download (`page.expect_download()`).
+   - Quando o robô clica no link "Imprimir/Visualizar PDF", o Playwright intercepta o canal 
+     de comunicação binário do navegador antes mesmo de a janela do Windows ser desenhada.
+   - O arquivo é capturado em segundo plano, recebe um nome padronizado e limpo 
+     (Ex: DAS_52297268000130_202606.pdf) e é transferido diretamente para a pasta 
+     dinâmica criada na pasta padrão de Downloads do usuário (DAS_BOT(DATA_HORA)).
+
+3. REQUISITOS DE OPERAÇÃO
+--------------------------------------------------------------------------------
+- O arquivo Excel obrigatoriamente deve conter a coluna: CNPJ
+- O Google Chrome deve ser iniciado via botão "1. Abrir Navegador Dev" para liberar 
+  a porta de escuta 9222.
+================================================================================
